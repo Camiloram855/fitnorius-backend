@@ -62,7 +62,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/images-cloud/**").hasRole("ADMIN")
-                        // Solo estas lecturas de catálogo son públicas. Un GET
+                        // Solo estas lecturas de catÃ¡logo son pÃºblicas. Un GET
                         // nuevo no se expone por olvidar una regla de seguridad.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/categories",
@@ -78,7 +78,9 @@ public class SecurityConfig {
                                 "/api/images/product",
                                 "/api/images/category",
                                 "/api/scratch/visible",
-                                "/api/scratch/check")
+                                "/api/scratch/check",
+                                "/api/anatomy/guide",
+                                "/api/anatomy/videos/*/content")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/ordenes", "/api/scratch/play").permitAll()
                         .requestMatchers(HttpMethod.GET, "/header-messages").permitAll()
@@ -122,10 +124,10 @@ public class SecurityConfig {
                 boolean validPath = !StringUtils.hasText(uri.getPath()) || "/".equals(uri.getPath());
                 if (!validScheme || !StringUtils.hasText(uri.getHost()) || !validPath
                         || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
-                    throw new IllegalArgumentException("Origen CORS inválido");
+                    throw new IllegalArgumentException("Origen CORS invÃ¡lido");
                 }
             } catch (IllegalArgumentException exception) {
-                throw new IllegalStateException("CORS_ALLOWED_ORIGINS contiene un origen inválido", exception);
+                throw new IllegalStateException("CORS_ALLOWED_ORIGINS contiene un origen invÃ¡lido", exception);
             }
         }
 
