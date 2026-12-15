@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
 
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="image.storage", havingValue="cloudinary", matchIfMissing=true)
 public class CloudinaryConfig {
 
     private static final Logger log = LoggerFactory.getLogger(CloudinaryConfig.class);

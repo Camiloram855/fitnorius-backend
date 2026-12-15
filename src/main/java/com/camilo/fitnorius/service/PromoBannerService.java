@@ -3,8 +3,7 @@ package com.camilo.fitnorius.service;
 import com.camilo.fitnorius.model.PromoBanner;
 import com.camilo.fitnorius.repository.PromoBannerRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,11 +12,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.util.Map;
 
 /**
  * Gestión del banner de promociones. Reutiliza el mismo almacenamiento de
- * Cloudinary y el mismo validador de imágenes que el resto del proyecto.
+ * almacenamiento y el mismo validador de imágenes que el resto del proyecto.
  */
 @Service
 public class PromoBannerService {
@@ -28,11 +26,11 @@ public class PromoBannerService {
     private static final int MAX_SUBTITLE = 255;
 
     private final PromoBannerRepository repository;
-    private final Cloudinary cloudinary;
+    private final ImageStorage storage;
 
-    public PromoBannerService(PromoBannerRepository repository, Cloudinary cloudinary) {
+    public PromoBannerService(PromoBannerRepository repository, ImageStorage storage) {
         this.repository = repository;
-        this.cloudinary = cloudinary;
+        this.storage = storage;
     }
 
     /** Banner vigente o null si el administrador aún no ha configurado ninguno. */
@@ -55,17 +53,14 @@ public class PromoBannerService {
             ImageUploadValidator.validate(file);
             String previousPublicId = banner.getPublicId();
             try {
-                Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
-                        "folder", FOLDER,
-                        "transformation", "c_limit,w_1600,q_auto,f_auto"
-                ));
-                banner.setImageUrl(uploadResult.get("secure_url").toString());
-                banner.setPublicId(uploadResult.get("public_id").toString());
+                ImageStorage.Stored uploadResult = storage.upload(file, FOLDER);
+                banner.setImageUrl(uploadResult.url());
+                banner.setPublicId(uploadResult.id());
 
-                // El asset anterior se elimina para no dejar basura en Cloudinary.
+                // El asset anterior se elimina para no dejar basura en almacenamiento.
                 if (StringUtils.hasText(previousPublicId)) {
                     try {
-                        cloudinary.uploader().destroy(previousPublicId, ObjectUtils.emptyMap());
+                        storage.delete(previousPublicId);
                     } catch (IOException ignored) {
                         // No se interrumpe el guardado si falla la limpieza.
                     }
@@ -108,7 +103,7 @@ public class PromoBannerService {
         repository.findFirstByOrderByIdAsc().ifPresent(banner -> {
             if (StringUtils.hasText(banner.getPublicId())) {
                 try {
-                    cloudinary.uploader().destroy(banner.getPublicId(), ObjectUtils.emptyMap());
+                    storage.delete(banner.getPublicId());
                 } catch (IOException exception) {
                     throw new ResponseStatusException(
                             HttpStatus.INTERNAL_SERVER_ERROR, "Error al eliminar la imagen del banner", exception);

@@ -8,8 +8,7 @@ import com.camilo.fitnorius.model.Product;
 import com.camilo.fitnorius.repository.CategoryRepository;
 import com.camilo.fitnorius.repository.ProductRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +33,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final ImageService imageService;
-    private final Cloudinary cloudinary;
+    private final ImageStorage storage;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional
@@ -55,9 +54,9 @@ public class ProductService {
 
         if (image != null && !image.isEmpty()) {
             try {
-                product.setImageUrl(uploadToCloudinary(image, "fitnorius/products/"));
+                product.setImageUrl(uploadImage(image, "fitnorius/products/"));
             } catch (IOException e) {
-                throw new RuntimeException("Error subiendo imagen principal a Cloudinary", e);
+                throw new RuntimeException("Error subiendo imagen principal a almacenamiento", e);
             }
         }
 
@@ -87,9 +86,9 @@ public class ProductService {
 
         if (image != null && !image.isEmpty()) {
             try {
-                product.setImageUrl(uploadToCloudinary(image, "fitnorius/products/"));
+                product.setImageUrl(uploadImage(image, "fitnorius/products/"));
             } catch (IOException e) {
-                throw new RuntimeException("Error actualizando imagen principal en Cloudinary", e);
+                throw new RuntimeException("Error actualizando imagen principal en almacenamiento", e);
             }
         }
 
@@ -203,14 +202,11 @@ public class ProductService {
         productRepository.saveAll(reordered);
     }
 
-    private String uploadToCloudinary(MultipartFile file, String folder) throws IOException {
+    private String uploadImage(MultipartFile file, String folder) throws IOException {
         ImageUploadValidator.validate(file);
-        // Cliente ya recortado por CloudinaryConfig.
-        Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
-                "folder", folder
-        ));
+        ImageStorage.Stored uploadResult = storage.upload(file, folder);
 
-        return uploadResult.get("secure_url").toString();
+        return uploadResult.url();
     }
 
     private ProductDTO mapToDTO(Product product) {

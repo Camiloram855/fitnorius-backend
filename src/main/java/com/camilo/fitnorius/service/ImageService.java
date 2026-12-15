@@ -7,8 +7,7 @@ import com.camilo.fitnorius.repository.ImageRepository;
 import com.camilo.fitnorius.repository.ProductRepository;
 import com.camilo.fitnorius.repository.CategoryRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
@@ -29,12 +27,7 @@ public class ImageService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
 
-    /**
-     * Cliente de Cloudinary ya recortado y validado por CloudinaryConfig.
-     * Antes cada servicio construía el suyo con los valores en crudo, lo que
-     * hacía que un espacio invisible en las variables rompiera las subidas.
-     */
-    private final Cloudinary cloudinary;
+    private final ImageStorage storage;
 
     // ✅ Buscar imágenes por producto
     public List<Image> findByProductId(Long productId) {
@@ -46,7 +39,7 @@ public class ImageService {
         return imageRepository.findByCategoryId(categoryId);
     }
 
-    // ✅ Subir imágenes a Cloudinary (producto o categoría)
+    // ✅ Subir imágenes a almacenamiento (producto o categoría)
     @Transactional
     public List<Image> saveImages(List<MultipartFile> files, Long productId, Long categoryId) {
 
@@ -76,12 +69,10 @@ public class ImageService {
                         ? "fitnorius/products/gallery/"
                         : "fitnorius/categories/gallery/";
 
-                Map uploadResult = cloudinary
-                        .uploader()
-                        .upload(file.getBytes(), ObjectUtils.asMap("folder", folder));
+                ImageStorage.Stored uploadResult = storage.upload(file, folder);
 
-                String imageUrl = uploadResult.get("secure_url").toString();
-                String publicId = uploadResult.get("public_id").toString();
+                String imageUrl = uploadResult.url();
+                String publicId = uploadResult.id();
 
                 Image image = Image.builder()
                         .url(imageUrl)
@@ -95,8 +86,8 @@ public class ImageService {
                 log.debug("Imagen subida correctamente: {}", imageUrl);
 
             } catch (IOException e) {
-                log.error("Error subiendo imagen a Cloudinary", e);
-                throw new RuntimeException("Error al subir imagen a Cloudinary", e);
+                log.error("Error subiendo imagen a almacenamiento", e);
+                throw new RuntimeException("Error al subir imagen a almacenamiento", e);
             }
         }
 
@@ -109,7 +100,7 @@ public class ImageService {
         return saveImages(files, productId, null);
     }
 
-    // ✅ Eliminar imagen en Cloudinary y BD
+    // ✅ Eliminar imagen en almacenamiento y BD
     @Transactional
     public boolean deleteImage(Long id) {
 
@@ -118,11 +109,9 @@ public class ImageService {
         return imageRepository.findById(id).map(img -> {
             try {
                 if (img.getPublicId() != null && !img.getPublicId().isEmpty()) {
-                    Map result = cloudinary
-                            .uploader()
-                            .destroy(img.getPublicId(), ObjectUtils.emptyMap());
+                    storage.delete(img.getPublicId());
 
-                    log.info("Imagen eliminada de Cloudinary: {}", result);
+                    log.info("Imagen eliminada de almacenamiento: {}", img.getPublicId());
                 } else {
                     log.warn("Imagen sin publicId en BD (ID {})", id);
                 }

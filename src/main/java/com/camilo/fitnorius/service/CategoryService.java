@@ -5,8 +5,7 @@ import com.camilo.fitnorius.model.Category;
 import com.camilo.fitnorius.repository.CategoryRepository;
 import com.camilo.fitnorius.repository.ProductRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -17,7 +16,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -27,7 +25,7 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-    private final Cloudinary cloudinary;
+    private final ImageStorage storage;
 
     /**
      * Obtener todas las categori­as (CACHEADO)
@@ -39,7 +37,7 @@ public class CategoryService {
     }
 
     /**
-     * Crear categori­a con subida a Cloudinary
+     * Crear categori­a con subida a almacenamiento
      * Limpia cache
      */
     @CacheEvict(value = "categories", allEntries = true)
@@ -49,27 +47,16 @@ public class CategoryService {
 
         if (imageFile != null && !imageFile.isEmpty()) {
             ImageUploadValidator.validate(imageFile);
-            Map uploadResult;
+            ImageStorage.Stored uploadResult;
             try {
-                uploadResult = cloudinary.uploader().upload(
-                        imageFile.getBytes(),
-                        ObjectUtils.asMap(
-                                "folder", "fitnorius/categories",
-                                "resource_type", "image"
-                        )
-                );
+                uploadResult = storage.upload(imageFile, "fitnorius/categories");
             } catch (IOException | RuntimeException exception) {
-                // El mensaje de Cloudinary (por ejemplo "cloud_name mismatch")
-                // vive en la causa raiz. Se registra aqui porque es el unico
-                // punto donde se conserva y explica el motivo real del fallo.
-                log.error("Cloudinary rechazó la imagen de la categoría '{}': {}",
-                        name, exception.getMessage());
                 throw new ImageStorageException(
                         "No se pudo subir la imagen de la categoría", exception);
             }
 
-            String secureUrl = (String) uploadResult.get("secure_url");
-            String publicId = (String) uploadResult.get("public_id");
+            String secureUrl = uploadResult.url();
+            String publicId = uploadResult.id();
 
             category.setCloudinaryData(secureUrl, publicId);
         }
@@ -91,18 +78,11 @@ public class CategoryService {
 
         if (imageFile != null && !imageFile.isEmpty()) {
             ImageUploadValidator.validate(imageFile);
+            ImageStorage.Stored uploadResult = storage.upload(imageFile, "fitnorius/categories");
             deleteCategoryImage(category);
 
-            Map uploadResult = cloudinary.uploader().upload(
-                    imageFile.getBytes(),
-                    ObjectUtils.asMap(
-                            "folder", "fitnorius/categories",
-                            "resource_type", "image"
-                    )
-            );
-
-            String secureUrl = (String) uploadResult.get("secure_url");
-            String publicId = (String) uploadResult.get("public_id");
+            String secureUrl = uploadResult.url();
+            String publicId = uploadResult.id();
 
             category.setCloudinaryData(secureUrl, publicId);
         }
@@ -149,16 +129,16 @@ public class CategoryService {
     }
 
     /**
-     * Eliminar imagen de Cloudinary
+     * Eliminar imagen de almacenamiento
      */
     private void deleteCategoryImage(Category category) {
         try {
             if (category.getCloudinaryPublicId() != null) {
-                cloudinary.uploader().destroy(category.getCloudinaryPublicId(), ObjectUtils.emptyMap());
-                System.out.println("Imagen eliminada de Cloudinary: " + category.getCloudinaryPublicId());
+                storage.delete(category.getCloudinaryPublicId());
+                System.out.println("Imagen eliminada de almacenamiento: " + category.getCloudinaryPublicId());
             }
         } catch (Exception e) {
-            System.err.println("Error eliminando imagen de Cloudinary: " + e.getMessage());
+            System.err.println("Error eliminando imagen de almacenamiento: " + e.getMessage());
         }
     }
 }

@@ -3,8 +3,7 @@ package com.camilo.fitnorius.service;
 import com.camilo.fitnorius.model.PromotionPopup;
 import com.camilo.fitnorius.repository.PromotionPopupRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -22,9 +20,8 @@ public class PromotionPopupService {
     @Autowired
     private PromotionPopupRepository repository;
 
-    /** Cliente ya recortado y validado por CloudinaryConfig. */
     @Autowired
-    private Cloudinary cloudinary;
+    private ImageStorage storage;
 
     public PromotionPopup getCurrentPopup() {
         return repository.findFirstByOrderByIdAsc().orElse(null);
@@ -44,17 +41,14 @@ public class PromotionPopupService {
                 ImageUploadValidator.validate(file);
                 String previousPublicId = popup.getPublicId();
 
-                Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
-                        "folder", "fitnorius/promotion-popup/",
-                        "transformation", "c_limit,w_1600,q_auto,f_auto"
-                ));
+                ImageStorage.Stored uploadResult = storage.upload(file, "fitnorius/promotion-popup/");
 
-                popup.setImageUrl(uploadResult.get("secure_url").toString());
-                popup.setPublicId(uploadResult.get("public_id").toString());
+                popup.setImageUrl(uploadResult.url());
+                popup.setPublicId(uploadResult.id());
 
                 if (previousPublicId != null && !previousPublicId.isBlank()) {
                     try {
-                        deleteFromCloudinary(previousPublicId);
+                        deleteStoredImage(previousPublicId);
                     } catch (IOException ignored) {
                         // No interrumpimos el guardado si falla la limpieza del archivo anterior.
                     }
@@ -82,7 +76,7 @@ public class PromotionPopupService {
         repository.findFirstByOrderByIdAsc().ifPresent(popup -> {
             if (popup.getPublicId() != null && !popup.getPublicId().isBlank()) {
                 try {
-                    deleteFromCloudinary(popup.getPublicId());
+                    deleteStoredImage(popup.getPublicId());
                 } catch (IOException e) {
                     throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al eliminar la imagen del popup", e);
                 }
@@ -91,8 +85,8 @@ public class PromotionPopupService {
         });
     }
 
-    private void deleteFromCloudinary(String publicId) throws IOException {
-        cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
+    private void deleteStoredImage(String publicId) throws IOException {
+        storage.delete(publicId);
     }
 
 }

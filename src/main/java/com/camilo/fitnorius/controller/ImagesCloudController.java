@@ -27,7 +27,7 @@ public class ImagesCloudController {
             ImagesCloud image = service.upload(file);
             return ResponseEntity.ok(image);
         } catch (IOException e) {
-            log.error("Error subiendo imagen a Cloudinary", e);
+            log.error("Error subiendo imagen al almacenamiento", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error al subir la imagen");
         }
@@ -38,10 +38,10 @@ public class ImagesCloudController {
         return ResponseEntity.ok(service.findAll());
     }
 
-    @DeleteMapping("/{publicId}")
+    @DeleteMapping("/{*publicId}")
     public ResponseEntity<String> deleteImage(@PathVariable String publicId) {
         try {
-            service.delete(publicId);
+            service.delete(publicId.substring(1));
             return ResponseEntity.ok("Imagen eliminada correctamente");
         } catch (IOException e) {
             log.error("Error eliminando imagen con publicId {}", publicId, e);
