@@ -3,8 +3,7 @@ package com.camilo.fitnorius.service;
 import com.camilo.fitnorius.exception.ImageStorageException;
 import com.camilo.fitnorius.model.Category;
 import com.camilo.fitnorius.repository.CategoryRepository;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.Uploader;
+import com.camilo.fitnorius.storage.ImageStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,17 +29,15 @@ class CategoryServiceImageFailureTest {
 
     @Test
     void keepsTheCloudinaryMessageInTheRootCause() throws IOException {
-        Cloudinary cloudinary = mock(Cloudinary.class);
-        Uploader uploader = mock(Uploader.class);
-        when(cloudinary.uploader()).thenReturn(uploader);
+        ImageStorage storage = mock(ImageStorage.class);
 
         RuntimeException cloudinaryError = new RuntimeException("cloud_name mismatch");
-        when(uploader.upload(any(byte[].class), any())).thenThrow(cloudinaryError);
+        when(storage.upload(any(), any())).thenThrow(cloudinaryError);
 
         CategoryService service = new CategoryService(
                 mock(CategoryRepository.class),
                 mock(com.camilo.fitnorius.repository.ProductRepository.class),
-                cloudinary
+                storage
         );
 
         MultipartFile image = new MockMultipartFile(
@@ -56,14 +53,9 @@ class CategoryServiceImageFailureTest {
 
     @Test
     void createsTheCategoryWhenCloudinaryAcceptsTheImage() throws IOException {
-        Cloudinary cloudinary = mock(Cloudinary.class);
-        Uploader uploader = mock(Uploader.class);
-        when(cloudinary.uploader()).thenReturn(uploader);
-        when(uploader.upload(any(byte[].class), any())).thenReturn(
-                java.util.Map.of(
-                        "secure_url", "https://res.cloudinary.com/demo/image/upload/x.png",
-                        "public_id", "fitnorius/categories/x"
-                ));
+        ImageStorage storage = mock(ImageStorage.class);
+        when(storage.upload(any(), any())).thenReturn(
+                new ImageStorage.Stored("https://example.org/x.png", "test", "png", null, null, 8, null));
 
         CategoryRepository repository = mock(CategoryRepository.class);
         when(repository.save(any(Category.class))).thenAnswer(i -> i.getArgument(0));
@@ -71,7 +63,7 @@ class CategoryServiceImageFailureTest {
         CategoryService service = new CategoryService(
                 repository,
                 mock(com.camilo.fitnorius.repository.ProductRepository.class),
-                cloudinary
+                storage
         );
 
         MultipartFile image = new MockMultipartFile(

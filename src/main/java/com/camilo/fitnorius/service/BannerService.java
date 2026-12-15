@@ -3,17 +3,14 @@ package com.camilo.fitnorius.service;
 import com.camilo.fitnorius.model.Banner;
 import com.camilo.fitnorius.repository.BannerRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import com.camilo.fitnorius.storage.ImageStorage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -22,17 +19,13 @@ public class BannerService {
     @Autowired
     private BannerRepository bannerRepository;
 
-    /** Cliente ya recortado y validado por CloudinaryConfig. */
     @Autowired
-    private Cloudinary cloudinary;
-
-    @Value("${cloudinary.cloud_name}")
-    private String cloudName;
+    private ImageStorage storage;
 
     // Compatibilidad con cliente existente
     public Banner getCurrentBanner() {
         Optional<Banner> banner = bannerRepository.findAll().stream().findFirst();
-        return banner.orElse(new Banner("https://res.cloudinary.com/" + cloudName + "/image/upload/v1720000000/default-banner.png"));
+        return banner.orElse(new Banner(""));
     }
 
     // Lista completa para carrusel
@@ -40,22 +33,19 @@ public class BannerService {
         List<Banner> banners = bannerRepository.findAll();
         if (banners.isEmpty()) {
             return Collections.singletonList(
-                    new Banner("https://res.cloudinary.com/" + cloudName + "/image/upload/v1720000000/default-banner.png")
+                    new Banner("")
             );
         }
         return banners;
     }
 
-    // Sube una nueva imagen a Cloudinary y la guarda como slide
+    // Sube una nueva imagen a almacenamiento y la guarda como slide
     public Banner saveBanner(MultipartFile file) {
         ImageUploadValidator.validate(file);
         try {
-            Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
-                    "folder", "fitnorius/banner/",
-                    "transformation", "c_fit,w_1920,h_720"
-            ));
+            ImageStorage.Stored uploadResult = storage.upload(file, "fitnorius/banner/");
 
-            String imageUrl = uploadResult.get("secure_url").toString();
+            String imageUrl = uploadResult.url();
 
             Banner banner = new Banner();
             banner.setImageUrl(imageUrl);
@@ -63,7 +53,7 @@ public class BannerService {
 
             return banner;
         } catch (IOException e) {
-            throw new RuntimeException("Error al subir el banner a Cloudinary", e);
+            throw new RuntimeException("Error al subir el banner a almacenamiento", e);
         }
     }
 
