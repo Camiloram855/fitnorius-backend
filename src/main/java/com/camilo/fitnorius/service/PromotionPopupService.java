@@ -4,6 +4,7 @@ import com.camilo.fitnorius.model.PromotionPopup;
 import com.camilo.fitnorius.repository.PromotionPopupRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
 import com.camilo.fitnorius.storage.ImageStorage;
+import com.camilo.fitnorius.exception.ImageStorageException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -58,7 +59,7 @@ public class PromotionPopupService {
             popup.setActive(active);
             return repository.save(popup);
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al guardar el popup promocional", e);
+            throw new ImageStorageException("Error al guardar el popup promocional", e);
         }
     }
 

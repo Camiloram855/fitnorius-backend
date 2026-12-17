@@ -3,6 +3,11 @@ package com.camilo.fitnorius.storage;
 import com.camilo.fitnorius.model.Banner;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,5 +37,25 @@ class R2IntegrationTest {
         mvc.perform(get("/api/media/" + key)).andExpect(status().isOk())
                 .andExpect(content().contentType("image/jpeg")).andExpect(content().bytes(data));
         mvc.perform(get("/api/media/fitnorius/products/secret.txt")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void uploadedBannerAndPopupAreReturnedOnSubsequentReads() throws Exception {
+        var file = new MockMultipartFile("file", "new.png", "image/png",
+                new byte[]{(byte) 0x89, 80, 78, 71, 13, 10, 26, 10});
+        for (String folder : new String[]{"banner", "promotion-popup"}) {
+            String prefix = "fitnorius/" + folder + "/";
+            String key = prefix + "new.png";
+            String url = "https://api.example.org/api/media/" + key;
+            var stored = new ImageStorage.Stored("/api/media/" + key, "r2:" + key, "png", null, null, 8, null);
+            doReturn(stored).when(images).upload(any(), eq(prefix));
+            boolean banner = folder.equals("banner");
+            String endpoint = "/api/" + folder;
+            mvc.perform(multipart(endpoint + (banner ? "/upload" : "/save")).file(file).param("active", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.imageUrl").value(url));
+            mvc.perform(get(endpoint + (banner ? "/all" : "")))
+                    .andExpect(status().isOk()).andExpect(jsonPath(banner ? "$[0].imageUrl" : "$.imageUrl").value(url));
+        }
     }
 }

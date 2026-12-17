@@ -4,6 +4,7 @@ import com.camilo.fitnorius.model.Banner;
 import com.camilo.fitnorius.repository.BannerRepository;
 import com.camilo.fitnorius.security.ImageUploadValidator;
 import com.camilo.fitnorius.storage.ImageStorage;
+import com.camilo.fitnorius.exception.ImageStorageException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -53,7 +54,7 @@ public class BannerService {
 
             return banner;
         } catch (IOException e) {
-            throw new RuntimeException("Error al subir el banner a almacenamiento", e);
+            throw new ImageStorageException("Error al subir el banner", e);
         }
     }
 
