@@ -52,13 +52,13 @@ class AppUserServiceTest {
     }
 
     @Test
-    void normalizesTheEmailAndGrantsTheAdminRole() {
+    void normalizesTheEmailAndDefaultsToGuideReader() {
         when(repository.existsByEmail(EMAIL)).thenReturn(false);
 
         AppUser created = service.createUser("  Persona@Fitnorius.CO ", STRONG_PASSWORD, "admin");
 
         assertEquals(EMAIL, created.getEmail());
-        assertEquals(AppUser.ROLE_ADMIN, created.getRole());
+        assertEquals(AppUser.ROLE_GUIA_LECTOR, created.getRole());
         assertTrue(created.isEnabled());
     }
 

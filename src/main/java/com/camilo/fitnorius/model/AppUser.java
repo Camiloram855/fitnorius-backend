@@ -36,6 +36,7 @@ import java.time.Instant;
 public class AppUser {
 
     public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_GUIA_LECTOR = "GUIA_LECTOR";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,7 +72,7 @@ public class AppUser {
             createdAt = Instant.now();
         }
         if (role == null || role.isBlank()) {
-            role = ROLE_ADMIN;
+            role = ROLE_GUIA_LECTOR;
         }
     }
 

@@ -61,6 +61,10 @@ public class SecurityConfig {
                                 "/api/auth/password-policy").permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/anatomy/guide", "/api/anatomy/exercises/*/products")
+                        .hasAnyRole("ADMIN", "GUIA_LECTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/anatomy/videos/*/content").hasAnyRole("ADMIN", "GUIA_LECTOR")
+                        .requestMatchers(HttpMethod.HEAD, "/api/anatomy/videos/*/content").hasAnyRole("ADMIN", "GUIA_LECTOR")
                         .requestMatchers("/api/images-cloud/**").hasRole("ADMIN")
                         // Solo estas lecturas de catálogo son públicas. Un GET
                         // nuevo no se expone por olvidar una regla de seguridad.

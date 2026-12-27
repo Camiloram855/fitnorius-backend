@@ -1,6 +1,8 @@
 package com.camilo.fitnorius.security;
 
 import io.jsonwebtoken.Claims;
+import com.camilo.fitnorius.model.AppUser;
+import org.springframework.security.core.AuthenticationException;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -23,9 +25,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final AuthService authService;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, AuthService authService) {
         this.jwtService = jwtService;
+        this.authService = authService;
     }
 
     @Override
@@ -41,7 +45,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.parseAccessToken(token);
                 // La firma ya garantiza que el token es nuestro; los roles
                 // vienen del claim y JwtService ya descartó los desconocidos.
-                List<SimpleGrantedAuthority> authorities = jwtService.extractRoles(claims).stream()
+                List<String> roles = jwtService.extractRoles(claims);
+                if (roles.contains(AppUser.ROLE_GUIA_LECTOR)
+                        && !AppUser.ROLE_GUIA_LECTOR.equals(authService.currentUser(claims.getSubject()).role())) {
+                    throw new JwtException("El acceso a la guía ya no está autorizado");
+                }
+                List<SimpleGrantedAuthority> authorities = roles.stream()
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
                         .toList();
                 if (authorities.isEmpty()) {
@@ -54,7 +63,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         );
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (JwtException | IllegalArgumentException ignored) {
+            } catch (JwtException | IllegalArgumentException | AuthenticationException ignored) {
                 // Nunca se registra el token. Un token inválido termina en 401
                 // si el endpoint protegido requiere autenticación.
                 SecurityContextHolder.clearContext();

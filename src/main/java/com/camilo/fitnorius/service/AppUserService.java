@@ -8,6 +8,8 @@ import com.camilo.fitnorius.security.CredentialPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,16 @@ public class AppUserService {
 
     @Transactional
     public AppUser createUser(String rawEmail, String rawPassword, String createdBy) {
+        return createUser(rawEmail, rawPassword, createdBy, AppUser.ROLE_GUIA_LECTOR);
+    }
+
+    @Transactional
+    public AppUser createUser(String rawEmail, String rawPassword, String createdBy, String requestedRole) {
+        String role = requestedRole == null ? AppUser.ROLE_GUIA_LECTOR : requestedRole;
+        if (!AppUser.ROLE_ADMIN.equals(role) && !AppUser.ROLE_GUIA_LECTOR.equals(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol inválido");
+        }
+
         String email = CredentialPolicy.normalizeEmail(rawEmail);
         if (!CredentialPolicy.isValidEmail(email)) {
             throw new IllegalArgumentException("El correo no es válido");
@@ -50,7 +62,7 @@ public class AppUserService {
         AppUser user = AppUser.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(rawPassword))
-                .role(AppUser.ROLE_ADMIN)
+                .role(role)
                 .enabled(true)
                 .createdBy(CredentialPolicy.normalizeIdentifier(createdBy))
                 .build();
@@ -79,8 +91,18 @@ public class AppUserService {
 
     @Transactional
     public void recordLogin(AppUser user) {
-        user.recordLogin(Instant.now());
-        repository.save(user);
+        repository.updateLastLogin(user.getId(), Instant.now());
+    }
+
+    @Transactional
+    public AppUser setGuideReaderEnabled(Long id, boolean enabled) {
+        AppUser user = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no encontrada"));
+        if (!AppUser.ROLE_GUIA_LECTOR.equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta acción solo se aplica a lectores de la guía");
+        }
+        user.setEnabled(enabled);
+        return user;
     }
 
     /**

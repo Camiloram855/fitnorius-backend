@@ -19,7 +19,7 @@ import java.util.Optional;
  *    (ADMIN_USERNAME/ADMIN_PASSWORD), por si la tabla de usuarios llegara a
  *    quedar inaccesible.
  *
- * Ambas emiten el mismo tipo de token y tienen el mismo rol.
+ * Ambas emiten el mismo tipo de token, con el rol vigente de la cuenta.
  */
 @Service
 public class AuthService {

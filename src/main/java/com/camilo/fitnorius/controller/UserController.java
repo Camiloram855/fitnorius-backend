@@ -2,6 +2,9 @@ package com.camilo.fitnorius.controller;
 
 import com.camilo.fitnorius.dto.AppUserResponse;
 import com.camilo.fitnorius.dto.CreateUserRequest;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import com.camilo.fitnorius.service.AppUserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +37,22 @@ public class UserController {
                                                       Authentication authentication) {
         String createdBy = authentication == null ? null : authentication.getName();
         AppUserResponse created = AppUserResponse.from(
-                appUserService.createUser(request.email(), request.password(), createdBy)
+                appUserService.createUser(request.email(), request.password(), createdBy, request.role())
         );
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
                 .body(created);
     }
+
+    @PatchMapping("/{id}/guide-access")
+    public ResponseEntity<AppUserResponse> setGuideAccess(@PathVariable Long id,
+                                                          @Valid @RequestBody GuideAccessRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(AppUserResponse.from(appUserService.setGuideReaderEnabled(id, request.enabled())));
+    }
+
+    public record GuideAccessRequest(@NotNull Boolean enabled) {}
 
     @GetMapping
     public ResponseEntity<List<AppUserResponse>> listUsers() {

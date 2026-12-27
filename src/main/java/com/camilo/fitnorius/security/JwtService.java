@@ -23,7 +23,7 @@ import java.util.UUID;
 public class JwtService {
 
     /** Únicos roles que el backend sabe emitir. */
-    private static final Set<String> KNOWN_ROLES = Set.of("ADMIN", "USER");
+    private static final Set<String> KNOWN_ROLES = Set.of("ADMIN", "USER", "GUIA_LECTOR");
 
     private final SecurityProperties.Jwt properties;
     private final SecretKey signingKey;

@@ -232,7 +232,7 @@ class SecurityIntegrationTest {
         MvcResult created = mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andReturn();
@@ -255,6 +255,50 @@ class SecurityIntegrationTest {
                         .header("Authorization", "Bearer " + newUserToken))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(email)));
+    }
+
+    @Test
+    void guideReaderCanAccessPrivateContentUntilRevoked() throws Exception {
+        String admin = "Bearer " + login("test-admin", "test-password-123");
+        String email = "lector-" + UUID.randomUUID() + "@fitnorius.co";
+        String password = "Passw0rd!Segura";
+
+        mockMvc.perform(get("/api/anatomy/guide")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/anatomy/exercises/1/products")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/anatomy/videos/1/content")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/anatomy/guide").header("Authorization", admin)).andExpect(status().isOk());
+
+        String created = mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("email", email, "password", password))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+        JsonNode account = objectMapper.readTree(created);
+        assertEquals("GUIA_LECTOR", account.get("role").asText());
+        String accessPath = "/api/admin/users/" + account.get("id").asLong() + "/guide-access";
+        String reader = "Bearer " + login(email, password);
+
+        mockMvc.perform(get("/api/anatomy/guide").header("Authorization", reader)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/anatomy/videos/999999/content").header("Authorization", reader))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/users").header("Authorization", reader)).andExpect(status().isForbidden());
+        mockMvc.perform(patch(accessPath).header("Authorization", reader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch(accessPath).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/anatomy/guide").header("Authorization", reader)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/anatomy/videos/999999/content").header("Authorization", reader))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch(accessPath).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/anatomy/guide").header("Authorization", "Bearer " + login(email, password)))
+                .andExpect(status().isOk());
     }
 
     @Test
